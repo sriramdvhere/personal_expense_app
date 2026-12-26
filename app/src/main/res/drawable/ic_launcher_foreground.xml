@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="27"
+        android:translateY="27">
+        <!-- Wallet body -->
+        <path
+            android:fillColor="#F5FAFA"
+            android:pathData="M45,15H9c-3.31,0 -6,2.69 -6,6v24c0,3.31 2.69,6 6,6h36c3.31,0 6,-2.69 6,-6V21c0,-3.31 -2.69,-6 -6,-6zM45,45H9V21h36v24z" />
+        <path
+            android:fillColor="#F5FAFA"
+            android:pathData="M39,28h12v10H39c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5z" />
+        <path
+            android:fillColor="#006A6A"
+            android:pathData="M40.5,33m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" />
+        <!-- Top card accent -->
+        <path
+            android:fillColor="#9FF0F0"
+            android:pathData="M14,15l24,-6c1.66,-0.41 3.31,0.59 3.72,2.25L43,15H14z" />
+    </group>
+</vector>
