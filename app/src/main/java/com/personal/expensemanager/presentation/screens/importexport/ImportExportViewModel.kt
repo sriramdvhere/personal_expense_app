@@ -4,18 +4,18 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.personal.expensemanager.data.local.entity.ExpenseEntity
 import com.personal.expensemanager.data.repository.ExpenseRepository
-import com.personal.expensemanager.util.buildShareIntent
+import com.personal.expensemanager.util.buildShareChooserIntent
 import com.personal.expensemanager.util.parseCsv
-import com.personal.expensemanager.util.saveCsvToDownloads
 import com.personal.expensemanager.util.toEpochMillis
 import com.personal.expensemanager.util.writeCsv
+import com.personal.expensemanager.util.writeCsvToUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,12 +119,12 @@ class ImportExportViewModel(
         }
     }
 
-    fun exportToCsv(context: Context) {
+    fun exportToCsv(context: Context, destinationUri: Uri) {
         viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true) }
             try {
                 val state = _uiState.value
-                val (result, shareUri) = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     val expenses = when {
                         state.exportAllData -> repository.getAllExpenses()
                         state.exportStartDate != null || state.exportEndDate != null -> {
@@ -138,41 +138,46 @@ class ImportExportViewModel(
                     val byteStream = ByteArrayOutputStream()
                     writeCsv(expenses, byteStream)
                     val content = byteStream.toString(Charsets.UTF_8.name())
-                    val uri = saveCsvToDownloads(context, content)
+                    val written = writeCsvToUri(context, destinationUri, content)
 
-                    if (uri == null) {
-                        return@withContext Pair(
-                            ExportResult(success = false, fileName = null, recordCount = 0),
-                            null as Uri?
+                    if (!written) {
+                        return@withContext ExportResult(
+                            success = false,
+                            fileName = null,
+                            recordCount = 0
                         )
                     }
 
                     val fileName = context.contentResolver.query(
-                        uri,
-                        arrayOf(MediaStore.Downloads.DISPLAY_NAME),
+                        destinationUri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME),
                         null, null, null
                     )?.use { cursor ->
                         if (cursor.moveToFirst()) cursor.getString(0) else null
                     }
 
-                    Pair(
-                        ExportResult(success = true, fileName = fileName, recordCount = expenses.size),
-                        uri
+                    ExportResult(
+                        success = true,
+                        fileName = fileName,
+                        recordCount = expenses.size,
+                        exportedUri = destinationUri
                     )
                 }
 
-                if (shareUri != null) {
-                    context.startActivity(
-                        buildShareIntent(shareUri).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                    )
-                }
                 _uiState.update { it.copy(isExporting = false, exportResult = result) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isExporting = false, error = e.message) }
             }
         }
+    }
+
+    fun shareExportedFile(context: Context) {
+        val uri = _uiState.value.exportResult?.exportedUri ?: return
+        context.startActivity(
+            buildShareChooserIntent(uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
     }
 
     fun dismissImportResult() {
