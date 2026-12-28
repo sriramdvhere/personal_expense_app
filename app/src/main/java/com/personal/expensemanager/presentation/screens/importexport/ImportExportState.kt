@@ -1,5 +1,6 @@
 package com.personal.expensemanager.presentation.screens.importexport
 
+import android.net.Uri
 import java.time.LocalDate
 
 data class ImportResult(
@@ -13,7 +14,8 @@ data class ImportResult(
 data class ExportResult(
     val success: Boolean,
     val fileName: String?,
-    val recordCount: Int
+    val recordCount: Int,
+    val exportedUri: Uri? = null
 )
 
 data class ImportExportState(

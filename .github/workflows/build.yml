@@ -1,10 +1,14 @@
 # GitHub Actions workflow for Personal Expense Manager
 #
-# To download the built APK after a workflow run completes:
-#   1. Go to the Actions tab in the GitHub repository.
-#   2. Click the workflow run you are interested in.
-#   3. Scroll to the Artifacts section at the bottom of the run summary page.
-#   4. Click "app-debug-apk" to download the zip containing app-debug.apk.
+# To download the signed release APK after a workflow run completes:
+#   1. Add these repository Secrets (Settings -> Secrets and variables -> Actions):
+#        - RELEASE_KEYSTORE_BASE64  (base64-encoded contents of your .jks keystore)
+#        - RELEASE_STORE_PASSWORD
+#        - RELEASE_KEY_ALIAS
+#        - RELEASE_KEY_PASSWORD
+#   2. Go to the Actions tab and click the workflow run.
+#   3. Under Artifacts, download "app-release-apk" (or "app-release-unsigned-apk"
+#      if signing secrets have not been configured yet).
 
 name: Android CI
 
@@ -16,7 +20,7 @@ on:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -40,15 +44,49 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Decode release keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Release signing secrets are not configured. Building an unsigned release APK (cannot be installed directly on Android until signed)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Upload debug APK
+      - name: Build release APK
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload signed release APK
+        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           retention-days: 7
+
+      - name: Upload unsigned release APK
+        if: steps.signing.outputs.signed != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-unsigned-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7
+
+      - name: Clean up decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
 
   test:
     name: Run unit tests

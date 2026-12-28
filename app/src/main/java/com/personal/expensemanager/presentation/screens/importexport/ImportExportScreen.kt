@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.personal.expensemanager.ExpenseManagerApp
 import com.personal.expensemanager.presentation.components.DatePickerField
 import com.personal.expensemanager.presentation.components.LoadingIndicator
+import com.personal.expensemanager.util.generateExportFileName
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,6 +63,12 @@ fun ImportExportScreen(onBack: () -> Unit) {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let { viewModel.importFromCsv(it) }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let { viewModel.exportToCsv(context, it) }
     }
 
     Scaffold(
@@ -200,7 +207,7 @@ fun ImportExportScreen(onBack: () -> Unit) {
             }
 
             Button(
-                onClick = { viewModel.exportToCsv(context) },
+                onClick = { exportLauncher.launch(generateExportFileName()) },
                 enabled = !uiState.isExporting,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -266,11 +273,18 @@ fun ImportExportScreen(onBack: () -> Unit) {
             title = { Text(if (result.success) "Export Complete" else "Export Failed") },
             text = {
                 if (result.success) {
-                    Text("Exported ${result.recordCount} records to:\n${result.fileName ?: "Downloads folder"}")
+                    Text("Exported ${result.recordCount} records to:\n${result.fileName ?: "selected location"}")
                 } else {
                     Text("Failed to export data. Please try again.")
                 }
             },
+            dismissButton = if (result.success && result.exportedUri != null) {
+                {
+                    TextButton(onClick = { viewModel.shareExportedFile(context) }) {
+                        Text("Share")
+                    }
+                }
+            } else null,
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissExportResult() }) {
                     Text("OK")

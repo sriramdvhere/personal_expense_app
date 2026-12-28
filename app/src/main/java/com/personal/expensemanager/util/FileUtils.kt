@@ -1,37 +1,33 @@
 package com.personal.expensemanager.util
 
-import android.content.ContentValues
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private val FILENAME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
 
-fun saveCsvToDownloads(context: Context, content: String): Uri? {
+fun generateExportFileName(): String {
     val timestamp = LocalDateTime.now().format(FILENAME_FORMATTER)
-    val fileName = "expenses_$timestamp.csv"
-
-    val values = ContentValues().apply {
-        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-        put(MediaStore.Downloads.MIME_TYPE, "text/csv")
-        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-    }
-
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-
-    resolver.openOutputStream(uri)?.use { outputStream ->
-        outputStream.write(content.toByteArray(Charsets.UTF_8))
-    } ?: return null
-
-    return uri
+    return "expenses_$timestamp.csv"
 }
 
-fun buildShareIntent(uri: Uri): Intent = Intent(Intent.ACTION_VIEW).apply {
-    setDataAndType(uri, "text/csv")
-    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+fun writeCsvToUri(context: Context, uri: Uri, content: String): Boolean {
+    val outputStream = context.contentResolver.openOutputStream(uri, "wt") ?: return false
+    outputStream.use { stream ->
+        stream.write(content.toByteArray(Charsets.UTF_8))
+    }
+    return true
+}
+
+fun buildShareChooserIntent(uri: Uri): Intent {
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri("", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    return Intent.createChooser(shareIntent, "Share exported CSV")
 }
